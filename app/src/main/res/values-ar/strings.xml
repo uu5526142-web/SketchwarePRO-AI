@@ -3971,7 +3971,7 @@
     <string name="ai_layout_generator_example_form">نموذج</string>
     <string name="ai_layout_generator_example_form_prompt">أنشئ نموذج إدخال منظماً بحقول معنونة، ونص توضيحي، وزر إرسال.</string>
 
-    <string name="ai_layout_generator_capabilities_title">قدرآت المشروع</string>
-    <string name="">المكوّنات: %1$s\nالصور: %2$d | الألوان: %3$d | التخطيطات: %4$d</string>
+    <string name="ai_layout_generator_capabilities_title">قدرات المشروع</string>
+    <string name="ai_layout_generator_capabilities_body">المكوّنات: %1$s\nالصور: %2$d | الألوان: %3$d | التخطيطات: %4$d</string>
 
 </resources>
