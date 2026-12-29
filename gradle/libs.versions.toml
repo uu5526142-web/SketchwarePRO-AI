@@ -49,7 +49,7 @@ asm = "9.11.1"
 stringfog = "5.2.0"
 stringfogXor = "5.0.0"
 apksig = "9.4.1"
-conscrypt = "2.7.0"
+conscrypt = "2.10.0"
 androidsvg = "1.4"
 
 [libraries]
