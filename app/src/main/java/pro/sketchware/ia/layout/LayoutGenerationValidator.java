@@ -30,13 +30,31 @@ public final class LayoutGenerationValidator {
     public Result validate(String xml) {
         List<String> errors = new ArrayList<>();
         Set<String> ids = new HashSet<>();
+        if (xml == null || xml.trim().isEmpty()) {
+            errors.add("Layout response is empty");
+            return new Result(errors);
+        }
+        if (xml.length() > SketchwareLayoutCompiler.MAX_RESPONSE_CHARS) {
+            errors.add("Layout response exceeds the maximum size");
+            return new Result(errors);
+        }
         try {
             XmlPullParser parser = XmlPullParserFactory.newInstance().newPullParser();
             parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false);
             parser.setInput(new StringReader(xml));
             int depth = 0;
+            int viewCount = 0;
             while (parser.getEventType() != XmlPullParser.END_DOCUMENT) {
                 if (parser.getEventType() == XmlPullParser.START_TAG) {
+                    if (depth > SketchwareLayoutCompiler.MAX_LAYOUT_DEPTH) {
+                        errors.add("Layout nesting exceeds "
+                                + SketchwareLayoutCompiler.MAX_LAYOUT_DEPTH + " levels");
+                        break;
+                    }
+                    if (depth > 0 && ++viewCount > SketchwareLayoutCompiler.MAX_VIEW_COUNT) {
+                        errors.add("Layout contains too many views");
+                        break;
+                    }
                     String tag = parser.getName();
                     if (!registry.supports(tag)) errors.add("Unsupported component: " + tag);
                     String id = parser.getAttributeValue(null, "android:id");
@@ -54,6 +72,7 @@ public final class LayoutGenerationValidator {
                 }
                 parser.next();
             }
+            if (!errors.isEmpty()) return new Result(errors);
             ViewBeanParser beanParser = new ViewBeanParser(xml);
             beanParser.setSkipRoot(true);
             if (beanParser.parse().isEmpty()) errors.add("Layout has no editable child views");

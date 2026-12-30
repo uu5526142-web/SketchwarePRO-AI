@@ -371,8 +371,9 @@ public class ChatActivity extends AppCompatActivity {
         btnSend.setOnClickListener(v -> {
             String message = editTextMessage.getText().toString().trim();
             if (!message.isEmpty() || !pendingReferences.isEmpty()) {
-                sendMessage(message);
-                editTextMessage.setText("");
+                if (sendMessage(message)) {
+                    editTextMessage.setText("");
+                }
             }
         });
 
@@ -1365,15 +1366,15 @@ public class ChatActivity extends AppCompatActivity {
                 removed == null ? null : removed.getStagingSelections());
     }
 
-    private void sendMessage(String message) {
-        sendMessage(message, false);
+    private boolean sendMessage(String message) {
+        return sendMessage(message, false);
     }
 
-    private void sendMessage(String message, boolean skipRateLimit) {
+    private boolean sendMessage(String message, boolean skipRateLimit) {
         // Verificar se jÃ¡ estÃ¡ processando uma mensagem
         if (isProcessing) {
             Toast.makeText(this, R.string.chat_wait_processing, Toast.LENGTH_SHORT).show();
-            return;
+            return false;
         }
 
         // Verificar rate limiting - intervalo mÃ­nimo entre mensagens
@@ -1383,7 +1384,7 @@ public class ChatActivity extends AppCompatActivity {
         if (!skipRateLimit && timeSinceLastMessage < MIN_MESSAGE_INTERVAL_MS && lastMessageTime > 0) {
             long remainingSeconds = (MIN_MESSAGE_INTERVAL_MS - timeSinceLastMessage) / 1000 + 1;
             Toast.makeText(this, getString(R.string.chat_wait_before_sending, remainingSeconds), Toast.LENGTH_SHORT).show();
-            return;
+            return false;
         }
 
         // Atualizar timestamp do Ãºltimo envio
@@ -1415,6 +1416,7 @@ public class ChatActivity extends AppCompatActivity {
         // folders on Android's main thread.
         agentManager.processUserMessage(outgoingMessage, null, stagingSelections);
         clearPendingReferences();
+        return true;
     }
 
     private void setInputEnabled(boolean enabled) {

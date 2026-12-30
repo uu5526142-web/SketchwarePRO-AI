@@ -56,7 +56,7 @@ public class ProjectFileDiscovery {
                 files.add(toFileInfo(scId, target));
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            LogUtil.e("ProjectFileDiscovery", "Failed to inspect file: " + relativePath, e);
         }
 
         return files;

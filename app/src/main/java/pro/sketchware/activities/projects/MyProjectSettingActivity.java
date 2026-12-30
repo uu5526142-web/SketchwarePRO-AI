@@ -81,6 +81,7 @@ public class MyProjectSettingActivity extends BaseAppCompatActivity implements V
     private boolean isIconAdaptive;
     private Bitmap icon;
     private String sc_id;
+    private String selectedStarterTemplateId = ProjectStarterTemplates.BLANK;
 
     private ThemePresetAdapter themePresetAdapter;
 
@@ -117,6 +118,9 @@ public class MyProjectSettingActivity extends BaseAppCompatActivity implements V
 
         sc_id = getIntent().getStringExtra("sc_id");
         updatingExistingProject = getIntent().getBooleanExtra("is_update", false);
+        binding.cardStarterTemplate.setVisibility(updatingExistingProject ? View.GONE : View.VISIBLE);
+        binding.btnChooseStarterTemplate.setOnClickListener(v -> showStarterTemplateChooser());
+        updateStarterTemplateSummary();
 
         binding.verCode.setSelected(true);
         binding.verName.setSelected(true);
@@ -246,6 +250,36 @@ public class MyProjectSettingActivity extends BaseAppCompatActivity implements V
                 showOldVersionControlDialog();
             }
         }
+    }
+
+    private void showStarterTemplateChooser() {
+        List<ProjectStarterTemplates.Template> templates = ProjectStarterTemplates.all();
+        CharSequence[] titles = new CharSequence[templates.size()];
+        int selectedIndex = 0;
+        for (int i = 0; i < templates.size(); i++) {
+            ProjectStarterTemplates.Template template = templates.get(i);
+            titles[i] = getString(template.titleResId);
+            if (template.id.equals(selectedStarterTemplateId)) selectedIndex = i;
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.project_template_dialog_title)
+                .setSingleChoiceItems(titles, selectedIndex, (dialog, which) -> {
+                    selectedStarterTemplateId = templates.get(which).id;
+                    updateStarterTemplateSummary();
+                    dialog.dismiss();
+                })
+                .setNegativeButton(R.string.common_word_cancel, null)
+                .show();
+    }
+
+    private void updateStarterTemplateSummary() {
+        ProjectStarterTemplates.Template template =
+                ProjectStarterTemplates.find(selectedStarterTemplateId);
+        String description = getString(template.descriptionResId);
+        if (!ProjectStarterTemplates.BLANK.equals(template.id)) {
+            description += "\n" + getString(R.string.project_template_note);
+        }
+        binding.textStarterTemplateSummary.setText(description);
     }
 
     @Override
@@ -508,7 +542,7 @@ public class MyProjectSettingActivity extends BaseAppCompatActivity implements V
             activity.finish();
         }
 
-        private void doWork() {
+        private void doWork() throws Exception {
             var activity = this.activity.get();
             if (activity == null) return;
             HashMap<String, Object> data = new HashMap<>();
@@ -544,6 +578,7 @@ public class MyProjectSettingActivity extends BaseAppCompatActivity implements V
                 ProjectSettings projectSettings = new ProjectSettings(activity.sc_id);
                 projectSettings.setValue(ProjectSettings.SETTING_NEW_XML_COMMAND, ProjectSettings.SETTING_GENERIC_VALUE_TRUE);
                 projectSettings.setValue(ProjectSettings.SETTING_ENABLE_VIEWBINDING, ProjectSettings.SETTING_GENERIC_VALUE_TRUE);
+                ProjectStarterTemplates.apply(activity.sc_id, activity.selectedStarterTemplateId);
 
             }
             try {

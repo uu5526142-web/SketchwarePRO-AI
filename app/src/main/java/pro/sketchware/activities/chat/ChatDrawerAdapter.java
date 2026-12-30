@@ -56,6 +56,9 @@ public class ChatDrawerAdapter extends RecyclerView.Adapter<ChatDrawerAdapter.Th
         holder.title.setText(title);
         holder.pin.setVisibility(thread.pinned ? View.VISIBLE : View.GONE);
         boolean selected = thread.id.equals(activeThreadId);
+        holder.itemView.setFocusable(true);
+        holder.itemView.setSelected(selected);
+        holder.itemView.setContentDescription(title);
         holder.itemView.setBackgroundResource(selected
                 ? R.drawable.bg_kelivo_drawer_selected
                 : android.R.color.transparent);

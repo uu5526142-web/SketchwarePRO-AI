@@ -93,6 +93,9 @@ public final class GeradorDeLayout {
         String lastSpec = "";
 
         for (int attempt = 0; attempt <= MAX_REPAIR_ATTEMPTS; attempt++) {
+            if (response != null && response.length() > SketchwareLayoutCompiler.MAX_RESPONSE_CHARS) {
+                throw new IOException("AI layout response exceeds the maximum size");
+            }
             try {
                 lastSpec = extractSpecJson(response);
                 String xml = compiler.compile(response);
@@ -109,7 +112,7 @@ public final class GeradorDeLayout {
             String repairPrompt = "Repair the previous structured layout.\n"
                     + "Original request:\n" + request + "\n\n"
                     + "Validation errors:\n- " + lastErrors + "\n\n"
-                    + "Previous response:\n" + response + "\n\n"
+                    + "Previous response excerpt:\n" + excerpt(response, 12_000) + "\n\n"
                     + SketchwareLayoutCompiler.contractPrompt();
             response = AiProviderService.getInstance().sendTextMessage(
                     selectedModel.providerId, selectedModel.modelName,
@@ -170,5 +173,10 @@ public final class GeradorDeLayout {
 
     private static String safe(String value) {
         return value == null ? "" : value.trim();
+    }
+
+    private static String excerpt(String value, int maxChars) {
+        if (value == null || value.length() <= maxChars) return safe(value);
+        return value.substring(0, maxChars) + "\n[response excerpt truncated]";
     }
 }

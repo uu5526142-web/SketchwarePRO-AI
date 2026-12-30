@@ -90,8 +90,8 @@
 
         <ImageView
             android:id="@+id/action_copy"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/kelivo_action_copy"
             android:padding="5dp"
@@ -100,8 +100,8 @@
 
         <ImageView
             android:id="@+id/action_refresh"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
             android:layout_marginStart="4dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/kelivo_action_refresh"
@@ -111,8 +111,8 @@
 
         <ImageView
             android:id="@+id/action_edit"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
             android:layout_marginStart="4dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/kelivo_action_edit"
@@ -122,8 +122,8 @@
 
         <ImageView
             android:id="@+id/action_more"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
             android:layout_marginStart="4dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/kelivo_action_more"

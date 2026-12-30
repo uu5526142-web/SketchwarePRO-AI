@@ -5,37 +5,98 @@ import org.json.JSONObject;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /** Compiles the structured AI contract into Android XML accepted by ViewBeanParser. */
 public final class SketchwareLayoutCompiler {
+    public static final int MAX_RESPONSE_CHARS = 262_144;
+    static final int MAX_VIEW_COUNT = 200;
+    static final int MAX_LAYOUT_DEPTH = 40;
+    private static final int MAX_ATTRIBUTES_PER_VIEW = 64;
+    private static final int MAX_ATTRIBUTE_VALUE_CHARS = 4_096;
+    private static final Pattern VIEW_TYPE = Pattern.compile(
+            "[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)*");
+    private static final Pattern VIEW_ID = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
+    private static final Pattern ATTRIBUTE_NAME = Pattern.compile(
+            "(android|app):[A-Za-z_][A-Za-z0-9_]*");
+
     public String compile(String response) throws Exception {
         String clean = stripFences(response);
+        if (clean.isEmpty()) throw new IllegalArgumentException("Empty layout response");
+        if (clean.length() > MAX_RESPONSE_CHARS) {
+            throw new IllegalArgumentException("Layout response exceeds the maximum size");
+        }
         if (clean.startsWith("<")) return clean;
         JSONObject document = new JSONObject(clean);
         JSONObject root = document.optJSONObject("root");
         if (root == null) throw new IllegalArgumentException("Missing root object");
 
-        String rootType = nonEmpty(root.optString("type"), "LinearLayout");
-        Node rootNode = new Node("root", rootType, root.optJSONObject("attributes"));
+        String rootType = checkedViewType(root.optString("type", "LinearLayout"));
+        Node rootNode = new Node("root", rootType,
+                checkedAttributes(root.optJSONObject("attributes")), 0);
         JSONArray views = document.optJSONArray("views");
+        if (views == null) throw new IllegalArgumentException("Missing views array");
+        if (views.length() > MAX_VIEW_COUNT) {
+            throw new IllegalArgumentException("Layout contains too many views");
+        }
         Map<String, Node> nodes = new LinkedHashMap<>();
         nodes.put("root", rootNode);
-        for (int i = 0; views != null && i < views.length(); i++) {
+        for (int i = 0; i < views.length(); i++) {
             JSONObject item = views.optJSONObject(i);
-            if (item == null) continue;
+            if (item == null) throw new IllegalArgumentException("View entry " + i + " is not an object");
             String id = nonEmpty(item.optString("id"), "view_" + (i + 1));
-            nodes.put(id, new Node(id, nonEmpty(item.optString("type"), "TextView"), item.optJSONObject("attributes")));
-        }
-        for (int i = 0; views != null && i < views.length(); i++) {
-            JSONObject item = views.optJSONObject(i);
-            if (item == null) continue;
-            Node node = nodes.get(nonEmpty(item.optString("id"), "view_" + (i + 1)));
-            Node parent = nodes.get(nonEmpty(item.optString("parent"), "root"));
-            (parent == null ? rootNode : parent).children.put(node.id, node);
+            if (!VIEW_ID.matcher(id).matches() || "root".equals(id)) {
+                throw new IllegalArgumentException("Invalid view id: " + id);
+            }
+            if (nodes.containsKey(id)) throw new IllegalArgumentException("Duplicate view id: " + id);
+            String type = checkedViewType(item.optString("type", "TextView"));
+            String parentId = nonEmpty(item.optString("parent"), "root");
+            Node parent = nodes.get(parentId);
+            if (parent == null) {
+                throw new IllegalArgumentException("Parent must be root or an earlier view: " + parentId);
+            }
+            int depth = parent.depth + 1;
+            if (depth > MAX_LAYOUT_DEPTH) {
+                throw new IllegalArgumentException("Layout nesting exceeds " + MAX_LAYOUT_DEPTH + " levels");
+            }
+            Node node = new Node(id, type, checkedAttributes(item.optJSONObject("attributes")), depth);
+            parent.children.put(node.id, node);
+            nodes.put(id, node);
         }
         StringBuilder xml = new StringBuilder();
         appendNode(xml, rootNode, 0, true);
         return xml.toString();
+    }
+
+    private static String checkedViewType(String type) {
+        String value = nonEmpty(type, "LinearLayout");
+        if (!VIEW_TYPE.matcher(value).matches()) {
+            throw new IllegalArgumentException("Invalid view type: " + value);
+        }
+        return value;
+    }
+
+    private static JSONObject checkedAttributes(JSONObject attributes) {
+        JSONObject safeAttributes = attributes == null ? new JSONObject() : attributes;
+        if (safeAttributes.length() > MAX_ATTRIBUTES_PER_VIEW) {
+            throw new IllegalArgumentException("A view contains too many attributes");
+        }
+        JSONArray names = safeAttributes.names();
+        for (int i = 0; names != null && i < names.length(); i++) {
+            String name = names.optString(i);
+            if (name.startsWith("xmlns") || "android:id".equals(name)) continue;
+            if (!ATTRIBUTE_NAME.matcher(name).matches()) {
+                throw new IllegalArgumentException("Invalid layout attribute: " + name);
+            }
+            Object value = safeAttributes.opt(name);
+            if (!(value instanceof String || value instanceof Number || value instanceof Boolean)) {
+                throw new IllegalArgumentException("Layout attribute must be a scalar: " + name);
+            }
+            if (String.valueOf(value).length() > MAX_ATTRIBUTE_VALUE_CHARS) {
+                throw new IllegalArgumentException("Layout attribute value is too long: " + name);
+            }
+        }
+        return safeAttributes;
     }
 
     public static String contractPrompt() {
@@ -43,7 +104,11 @@ public final class SketchwareLayoutCompiler {
                 + "{\"root\":{\"type\":\"LinearLayout\",\"attributes\":{}},"
                 + "\"views\":[{\"type\":\"TextView\",\"id\":\"text_title\","
                 + "\"parent\":\"root\",\"attributes\":{\"android:text\":\"Title\"}}]}. "
-                + "Views are flat and parent references an earlier id or root. "
+                + "Use only components from the supplied Sketchware catalog. Views are flat and "
+                + "parent references root or an earlier view id. Use unique snake_case ids, "
+                + "android:/app: attributes only, and string/number/boolean attribute values. "
+                + "Prefer a clear, usable mobile hierarchy, consistent spacing, and the project's "
+                + "available resources. Do not invent drawable resources or add behavior/code. "
                 + "Do not emit XML, markdown, comments or unknown fields.";
     }
 
@@ -100,10 +165,12 @@ public final class SketchwareLayoutCompiler {
         final String id;
         final String type;
         final JSONObject attributes;
+        final int depth;
         final Map<String, Node> children = new LinkedHashMap<>();
-        Node(String id, String type, JSONObject attributes) {
+        Node(String id, String type, JSONObject attributes, int depth) {
             this.id = id; this.type = type;
             this.attributes = attributes == null ? new JSONObject() : attributes;
+            this.depth = depth;
         }
     }
 }

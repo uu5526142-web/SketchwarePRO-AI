@@ -1,0 +1,4 @@
+Current working-tree versions of modified and added files.
+Paths are repository-relative; extract into a copy of the project.
+
+Worktree also deletes gradle/gradle-daemon-jvm.properties and changes gradlew executable mode.

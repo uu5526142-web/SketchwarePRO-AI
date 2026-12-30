@@ -57,9 +57,13 @@ public class LayoutPreviewActivity extends BaseAppCompatActivity {
         if (content != null) {
             try {
                 var parser = new ViewBeanParser(content);
+                parser.setSkipRoot(true);
                 loadViews(parser.parse());
             } catch (Exception e) {
-                SketchwareUtil.toastError(e.toString());
+                String detail = e.getMessage();
+                SketchwareUtil.toastError(detail == null || detail.trim().isEmpty()
+                        ? e.toString()
+                        : detail);
             }
         } else {
             SketchwareUtil.toastError(Helper.getResString(R.string.error_content_null));

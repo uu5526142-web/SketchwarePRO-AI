@@ -14,6 +14,9 @@ import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.security.GeneralSecurityException;
 import javax.crypto.Cipher;
 import javax.crypto.spec.IvParameterSpec;
@@ -207,16 +210,7 @@ public class EncryptedFileUtil {
       tmpFile.delete();
       return false;
     }
-    if (!tmpFile.renameTo(file)) {
-      // renameTo can fail across filesystems; fall back to delete+rename
-      file.delete();
-      if (!tmpFile.renameTo(file)) {
-        Log.e("EncryptedFileUtil", "Atomic rename failed for: " + filePath);
-        tmpFile.delete();
-        return false;
-      }
-    }
-    return true;
+    return replaceAtomically(tmpFile, file);
   }
   
   public String readAssetFile(Context context, String assetPath) {
@@ -253,7 +247,7 @@ public class EncryptedFileUtil {
    * @return {@code true} if the write succeeded
    */
   public boolean writeText(String filePath, String content) {
-    if (filePath == null || filePath.isEmpty()) return false;
+    if (filePath == null || filePath.isEmpty() || content == null) return false;
     int separatorIdx = filePath.lastIndexOf(File.separator);
     if (separatorIdx > 0)
       mkdirs(filePath.substring(0, separatorIdx));
@@ -269,15 +263,25 @@ public class EncryptedFileUtil {
       tmpFile.delete();
       return false;
     }
-    if (!tmpFile.renameTo(file)) {
-      file.delete();
-      if (!tmpFile.renameTo(file)) {
-        Log.e("EncryptedFileUtil", "Atomic rename failed for: " + filePath);
-        tmpFile.delete();
-        return false;
+    return replaceAtomically(tmpFile, file);
+  }
+
+  private boolean replaceAtomically(File tmpFile, File destination) {
+    if (tmpFile == null || destination == null) return false;
+    try {
+      try {
+        Files.move(tmpFile.toPath(), destination.toPath(),
+            StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+      } catch (AtomicMoveNotSupportedException e) {
+        Files.move(tmpFile.toPath(), destination.toPath(),
+            StandardCopyOption.REPLACE_EXISTING);
       }
+      return true;
+    } catch (IOException e) {
+      Log.e("EncryptedFileUtil", "Atomic replace failed for: " + destination.getAbsolutePath(), e);
+      tmpFile.delete();
+      return false;
     }
-    return true;
   }
   
   /**
@@ -348,7 +352,9 @@ public class EncryptedFileUtil {
   }
   
   public boolean mkdirs(String dirPath) {
-    return dirPath != null && !dirPath.isEmpty() && !exists(dirPath) && new File(dirPath).mkdirs();
+    if (dirPath == null || dirPath.isEmpty()) return false;
+    File directory = new File(dirPath);
+    return directory.isDirectory() || directory.mkdirs();
   }
   
   public String readFile(String filePath) {
